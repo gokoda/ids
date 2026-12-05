@@ -1,0 +1,165 @@
+package ids
+
+import (
+	"bytes"
+	"sort"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+)
+
+func TestNewFormat(t *testing.T) {
+	s := New("emp")
+	if !strings.HasPrefix(s, "emp_") || len(s) != len("emp_")+encodedLen {
+		t.Fatalf("New(emp) = %s", s)
+	}
+	if err := Check(s, "emp"); err != nil {
+		t.Fatal(err)
+	}
+	if s := New(""); len(s) != encodedLen || strings.Contains(s, "_") {
+		t.Fatalf("New(\"\") = %s", s)
+	}
+}
+
+func TestNewTimeIsNow(t *testing.T) {
+	before := time.Now().Truncate(time.Millisecond)
+	got, err := Time(New("run"))
+	after := time.Now()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Before(before) || got.After(after) {
+		t.Errorf("Time = %v, want between %v and %v", got, before, after)
+	}
+}
+
+func TestNewPanicsOnBadPrefix(t *testing.T) {
+	for _, p := range []string{"Emp", "e_p", "1ab", "abcdefghijklmnopq", " "} {
+		func() {
+			defer func() {
+				if recover() == nil {
+					t.Errorf("New(%q) did not panic", p)
+				}
+			}()
+			New(p)
+		}()
+	}
+}
+
+func TestNewIsSortedAndUnique(t *testing.T) {
+	const n = 10_000
+	got := make([]string, n)
+	for i := range got {
+		got[i] = New("emp")
+	}
+	if !sort.StringsAreSorted(got) {
+		t.Fatal("IDs from one goroutine are not in increasing order")
+	}
+	seen := make(map[string]bool, n)
+	for _, s := range got {
+		if seen[s] {
+			t.Fatalf("duplicate ID %s", s)
+		}
+		seen[s] = true
+	}
+}
+
+func TestNewConcurrent(t *testing.T) {
+	const workers, each = 8, 2000
+	var mu sync.Mutex
+	seen := make(map[string]bool, workers*each)
+	var wg sync.WaitGroup
+	for range workers {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			local := make([]string, each)
+			for i := range local {
+				local[i] = New("")
+			}
+			if !sort.StringsAreSorted(local) {
+				t.Error("IDs within a goroutine are not increasing")
+			}
+			mu.Lock()
+			defer mu.Unlock()
+			for _, s := range local {
+				if seen[s] {
+					t.Errorf("duplicate ID %s", s)
+				}
+				seen[s] = true
+			}
+		}()
+	}
+	wg.Wait()
+}
+
+func fixedClock(t time.Time) func() time.Time { return func() time.Time { return t } }
+
+func TestMonotonicWithinMillisecond(t *testing.T) {
+	at := time.UnixMilli(1_700_000_000_000)
+	g := &generator{now: fixedClock(at)}
+	prev := g.next()
+	for range 1000 {
+		cur := g.next()
+		if bytes.Compare(cur[:], prev[:]) <= 0 {
+			t.Fatalf("%x is not greater than %x", cur, prev)
+		}
+		if !(ID{b: cur}).Time().Equal(at) {
+			t.Fatalf("timestamp changed within the same millisecond")
+		}
+		prev = cur
+	}
+}
+
+func TestMonotonicWhenClockGoesBack(t *testing.T) {
+	now := time.UnixMilli(1_700_000_000_000)
+	g := &generator{now: func() time.Time { return now }}
+	first := g.next()
+	now = now.Add(-time.Second)
+	second := g.next()
+	if bytes.Compare(second[:], first[:]) <= 0 {
+		t.Fatalf("ID after clock step-back %x is not greater than %x", second, first)
+	}
+}
+
+func TestRandomOverflowBorrowsNextMillisecond(t *testing.T) {
+	at := time.UnixMilli(1_700_000_000_000)
+	g := &generator{now: fixedClock(at)}
+	first := g.next()
+	for i := range g.rnd {
+		g.rnd[i] = 0xFF
+	}
+	next := g.next()
+	if bytes.Compare(next[:], first[:]) <= 0 {
+		t.Fatal("ID after overflow is not greater")
+	}
+	if got := (ID{b: next}).Time(); !got.Equal(at.Add(time.Millisecond)) {
+		t.Errorf("Time after overflow = %v, want %v", got, at.Add(time.Millisecond))
+	}
+}
+
+func TestNewTicksReseed(t *testing.T) {
+	now := time.UnixMilli(1_700_000_000_000)
+	g := &generator{now: func() time.Time { return now }}
+	a := g.next()
+	now = now.Add(time.Millisecond)
+	b := g.next()
+	// With a fresh random draw, the low 80 bits should not be a +1 of the last.
+	if bytes.Equal(a[6:], b[6:]) {
+		t.Error("random part was not redrawn on a new millisecond")
+	}
+}
+
+func BenchmarkNew(b *testing.B) {
+	for b.Loop() {
+		New("emp")
+	}
+}
+
+func BenchmarkParse(b *testing.B) {
+	s := New("emp")
+	for b.Loop() {
+		Parse(s)
+	}
+}
