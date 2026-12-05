@@ -30,20 +30,25 @@ var decodeTable = func() [256]byte {
 	return t
 }()
 
-// encode writes b as 26 Crockford base32 characters.
+// encode returns b as 26 Crockford base32 characters.
 func encode(b [16]byte) string {
+	var out [encodedLen]byte
+	encodeTo(out[:], b)
+	return string(out[:])
+}
+
+// encodeTo writes b as Crockford base32 into out, which must hold 26 bytes.
+func encodeTo(out []byte, b [16]byte) {
 	var hi, lo uint64
 	for i := 0; i < 8; i++ {
 		hi = hi<<8 | uint64(b[i])
 		lo = lo<<8 | uint64(b[i+8])
 	}
-	var out [encodedLen]byte
 	for i := encodedLen - 1; i >= 0; i-- {
 		out[i] = alphabet[lo&31]
 		lo = lo>>5 | hi<<59
 		hi >>= 5
 	}
-	return string(out[:])
 }
 
 // decode parses 26 Crockford base32 characters. It reports false if s has

@@ -97,7 +97,12 @@ func (id ID) String() string {
 	if id.prefix == "" {
 		return encode(id.b)
 	}
-	return id.prefix + string(separator) + encode(id.b)
+	n := len(id.prefix)
+	out := make([]byte, n+1+encodedLen)
+	copy(out, id.prefix)
+	out[n] = separator
+	encodeTo(out[n+1:], id.b)
+	return string(out)
 }
 
 // Prefix returns the type prefix, or "" if the ID has none.
