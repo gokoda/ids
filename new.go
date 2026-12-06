@@ -7,18 +7,36 @@ import (
 )
 
 // New returns a new ID with the given type prefix, such as "emp" or "run",
-// or with no prefix if prefix is "". It panics if the prefix is not 1 to 16
-// lowercase letters and digits starting with a letter: prefixes are
-// constants in code, so a bad one is a programming error.
+// or with no prefix if prefix is "". The prefix is joined with an underscore
+// unless a separator is given: New("emp", ids.Hyphen) gives "emp-01JF…".
+// The separator is ignored when there is no prefix.
+//
+// New panics if the prefix is not 1 to 16 lowercase letters and digits
+// starting with a letter, or if the separator is not Underscore or Hyphen:
+// both are constants in code, so a bad one is a programming error.
+//
+// Use one separator per prefix: "-" sorts before "_", so mixing them breaks
+// time ordering between the two forms.
 //
 // New is safe for concurrent use.
-func New(prefix string) string {
-	if prefix != "" {
-		if err := validPrefix(prefix); err != nil {
-			panic("ids.New(" + prefix + "): " + err.Error())
-		}
+func New(prefix string, sep ...Separator) string {
+	s := Underscore
+	switch len(sep) {
+	case 0:
+	case 1:
+		s = sep[0]
+	default:
+		panic("ids.New: at most one separator")
 	}
-	return ID{prefix: prefix, b: defaultGen.next()}.String()
+	if !s.valid() {
+		panic("ids.New: separator must be ids.Underscore or ids.Hyphen")
+	}
+	if prefix == "" {
+		s = 0
+	} else if err := validPrefix(prefix); err != nil {
+		panic("ids.New(" + prefix + "): " + err.Error())
+	}
+	return ID{prefix: prefix, sep: s, b: defaultGen.next()}.String()
 }
 
 var defaultGen = &generator{now: time.Now}

@@ -22,27 +22,39 @@ import (
 // ErrInvalid is wrapped by every error from Parse, Check and Time.
 var ErrInvalid = errors.New("ids: invalid id")
 
-// separator joins a prefix to the encoded value. An underscore keeps the whole
-// ID selectable with a double-click.
-const separator = '_'
+// Separator joins a prefix to the encoded value.
+type Separator byte
+
+const (
+	// Underscore is the default separator ("emp_01JF…"). It keeps the whole
+	// ID selectable with a double-click.
+	Underscore Separator = '_'
+	// Hyphen gives "emp-01JF…".
+	Hyphen Separator = '-'
+)
+
+func (s Separator) valid() bool { return s == Underscore || s == Hyphen }
 
 // maxPrefixLen bounds prefixes to keep IDs short.
 const maxPrefixLen = 16
 
 // ID is a parsed identifier. It is comparable and can be used as a map key.
+// It remembers its separator, so "emp_X" and "emp-X" are different IDs.
 // The zero value means "no ID".
 type ID struct {
 	prefix string
+	sep    Separator
 	b      [16]byte
 }
 
-// Parse parses s, which must be an optional prefix and underscore followed by
-// 26 base32 characters. Input is case-insensitive in the base32 part.
+// Parse parses s, which must be an optional prefix and separator ("_" or
+// "-") followed by 26 base32 characters. Input is case-insensitive in the
+// base32 part.
 func Parse(s string) (ID, error) {
 	var id ID
 	body := s
-	if i := strings.IndexByte(s, separator); i >= 0 {
-		id.prefix, body = s[:i], s[i+1:]
+	if i := strings.IndexAny(s, "_-"); i >= 0 {
+		id.prefix, id.sep, body = s[:i], Separator(s[i]), s[i+1:]
 		if err := validPrefix(id.prefix); err != nil {
 			return ID{}, fmt.Errorf("%w %q: %v", ErrInvalid, s, err)
 		}
@@ -91,7 +103,7 @@ func Time(s string) (time.Time, error) {
 	return id.Time(), nil
 }
 
-// String returns the canonical form: prefix, underscore and 26 uppercase
+// String returns the canonical form: prefix, separator and 26 uppercase
 // base32 characters. It returns "" for the zero ID.
 func (id ID) String() string {
 	if id.IsZero() {
@@ -103,7 +115,7 @@ func (id ID) String() string {
 	n := len(id.prefix)
 	out := make([]byte, n+1+encodedLen)
 	copy(out, id.prefix)
-	out[n] = separator
+	out[n] = byte(id.sep)
 	encodeTo(out[n+1:], id.b)
 	return string(out)
 }

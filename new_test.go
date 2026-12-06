@@ -22,6 +22,41 @@ func TestNewFormat(t *testing.T) {
 	}
 }
 
+func TestNewWithSeparator(t *testing.T) {
+	for _, tt := range []struct {
+		sep  []Separator
+		want string
+	}{
+		{nil, "emp_"},
+		{[]Separator{Underscore}, "emp_"},
+		{[]Separator{Hyphen}, "emp-"},
+	} {
+		s := New("emp", tt.sep...)
+		if !strings.HasPrefix(s, tt.want) || len(s) != len(tt.want)+encodedLen {
+			t.Errorf("New(emp, %q) = %s", tt.sep, s)
+		}
+		if id := MustParse(s); id.String() != s {
+			t.Errorf("Parse(%s).String() = %s", s, id)
+		}
+	}
+	if s := New("", Hyphen); len(s) != encodedLen {
+		t.Errorf("New(\"\", Hyphen) = %s, want no separator", s)
+	}
+}
+
+func TestNewPanicsOnBadSeparator(t *testing.T) {
+	for _, sep := range [][]Separator{{Separator('.')}, {0}, {Hyphen, Underscore}} {
+		func() {
+			defer func() {
+				if recover() == nil {
+					t.Errorf("New(emp, %q) did not panic", sep)
+				}
+			}()
+			New("emp", sep...)
+		}()
+	}
+}
+
 func TestNewTimeIsNow(t *testing.T) {
 	before := time.Now().Truncate(time.Millisecond)
 	got, err := Time(New("run"))

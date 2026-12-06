@@ -10,7 +10,7 @@ import (
 const sample = "emp_01JF8Z3K6V0M2T7QW9XB4N5C8D"
 
 func TestParseRoundTrip(t *testing.T) {
-	for _, s := range []string{sample, "01JF8Z3K6V0M2T7QW9XB4N5C8D", "a1b2_7ZZZZZZZZZZZZZZZZZZZZZZZZZ"} {
+	for _, s := range []string{sample, "emp-01JF8Z3K6V0M2T7QW9XB4N5C8D", "01JF8Z3K6V0M2T7QW9XB4N5C8D", "a1b2_7ZZZZZZZZZZZZZZZZZZZZZZZZZ"} {
 		id, err := Parse(s)
 		if err != nil {
 			t.Fatalf("Parse(%s): %v", s, err)
@@ -44,7 +44,8 @@ func TestParseRejects(t *testing.T) {
 		"emp_01JF8Z3K6V0M2T7QW9XB4N5C8DD",
 		"emp_81JF8Z3K6V0M2T7QW9XB4N5C8D",
 		"emp_x_01JF8Z3K6V0M2T7QW9XB4N5C8D",
-		"emp-01JF8Z3K6V0M2T7QW9XB4N5C8D",
+		"emp+01JF8Z3K6V0M2T7QW9XB4N5C8D",
+		"emp-_01JF8Z3K6V0M2T7QW9XB4N5C8D",
 		"00000000000000000000000000",
 		"emp_00000000000000000000000000",
 	} {
@@ -66,6 +67,9 @@ func TestCheck(t *testing.T) {
 	}
 	if err := Check("01JF8Z3K6V0M2T7QW9XB4N5C8D", ""); err != nil {
 		t.Errorf("Check(unprefixed, \"\") = %v", err)
+	}
+	if err := Check("emp-01JF8Z3K6V0M2T7QW9XB4N5C8D", "emp"); err != nil {
+		t.Errorf("Check(hyphenated, emp) = %v", err)
 	}
 	if err := Check("nope", "emp"); !errors.Is(err, ErrInvalid) {
 		t.Errorf("Check(garbage) = %v, want ErrInvalid", err)
@@ -116,5 +120,16 @@ func TestIDIsComparable(t *testing.T) {
 	m := map[ID]bool{MustParse(sample): true}
 	if !m[MustParse(strings.ToLower(sample))] {
 		t.Error("IDs that differ only in case should be equal map keys")
+	}
+}
+
+func TestSeparatorIsPartOfIdentity(t *testing.T) {
+	u := MustParse(sample)
+	h := MustParse("emp-01JF8Z3K6V0M2T7QW9XB4N5C8D")
+	if u == h {
+		t.Error("IDs with different separators should not be equal")
+	}
+	if u.Prefix() != "emp" || h.Prefix() != "emp" || !u.Time().Equal(h.Time()) {
+		t.Error("prefix and time should not depend on the separator")
 	}
 }

@@ -75,6 +75,7 @@ func FuzzParse(f *testing.F) {
 	f.Add(sample)
 	f.Add("01JF8Z3K6V0M2T7QW9XB4N5C8D")
 	f.Add("a_oooooooooooooooooooooooooo")
+	f.Add("emp-01JF8Z3K6V0M2T7QW9XB4N5C8D")
 	f.Add("")
 	f.Fuzz(func(t *testing.T, s string) {
 		id, err := Parse(s)
