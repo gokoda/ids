@@ -47,6 +47,11 @@ The 128 bits are written as 26 [Crockford base32](https://www.crockford.com/base
 validated when it is decoded, use `ids.ID` as the field type: it implements `encoding.TextMarshaler`
 (so JSON works) and `sql.Scanner` / `driver.Valuer` (stored as text, zero value as `NULL`).
 
+## Tests and compact storage
+
+`ids.NewGenerator(ids.WithClock(fixed), ids.WithEntropy(r))` makes predictable IDs for tests. `ID.MarshalBinary`
+stores an ID in 16 bytes plus its prefix; `ID.Bytes` and `ids.FromBytes` convert to and from the raw 128-bit value.
+
 ## License
 
 MIT

@@ -91,3 +91,43 @@ func FuzzParse(f *testing.F) {
 		}
 	})
 }
+
+func TestBinary(t *testing.T) {
+	for _, s := range []string{sample, "emp-01JF8Z3K6V0M2T7QW9XB4N5C8D", "01JF8Z3K6V0M2T7QW9XB4N5C8D"} {
+		id := MustParse(s)
+		b, err := id.MarshalBinary()
+		if err != nil {
+			t.Fatal(err)
+		}
+		var back ID
+		if err := back.UnmarshalBinary(b); err != nil || back != id {
+			t.Errorf("%s: round trip = %v, %v", s, back, err)
+		}
+	}
+	if b, _ := (ID{}).MarshalBinary(); b != nil {
+		t.Error("zero ID encodes as nothing")
+	}
+	var z ID
+	if err := z.UnmarshalBinary(nil); err != nil || !z.IsZero() {
+		t.Error("empty input decodes to the zero ID")
+	}
+	raw := MustParse(sample).Bytes()
+	for _, bad := range [][]byte{raw[:10], append([]byte("e"), raw[:]...), append([]byte("Emp_"), raw[:]...), make([]byte, 16)} {
+		if err := z.UnmarshalBinary(bad); !errors.Is(err, ErrInvalid) {
+			t.Errorf("UnmarshalBinary(%x) = %v", bad, err)
+		}
+	}
+	id, err := FromBytes("emp", raw)
+	if err != nil || id.String() != sample {
+		t.Errorf("FromBytes = %v, %v", id, err)
+	}
+	if _, err := FromBytes("Emp", raw); !errors.Is(err, ErrInvalid) {
+		t.Error("bad prefix")
+	}
+	if _, err := FromBytes("", [16]byte{}); !errors.Is(err, ErrInvalid) {
+		t.Error("zero value")
+	}
+	if id, _ := FromBytes("", raw); id.String() != sample[4:] {
+		t.Errorf("unprefixed = %s", id)
+	}
+}
