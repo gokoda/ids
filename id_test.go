@@ -45,6 +45,8 @@ func TestParseRejects(t *testing.T) {
 		"emp_81JF8Z3K6V0M2T7QW9XB4N5C8D",
 		"emp_x_01JF8Z3K6V0M2T7QW9XB4N5C8D",
 		"emp-01JF8Z3K6V0M2T7QW9XB4N5C8D",
+		"00000000000000000000000000",
+		"emp_00000000000000000000000000",
 	} {
 		if _, err := Parse(s); !errors.Is(err, ErrInvalid) {
 			t.Errorf("Parse(%q) err = %v, want ErrInvalid", s, err)

@@ -51,6 +51,9 @@ func Parse(s string) (ID, error) {
 	if !ok {
 		return ID{}, fmt.Errorf("%w %q: want %d base32 characters after the prefix", ErrInvalid, s, encodedLen)
 	}
+	if b == ([16]byte{}) {
+		return ID{}, fmt.Errorf("%w %q: the all-zero value is not an id", ErrInvalid, s)
+	}
 	id.b = b
 	return id, nil
 }
