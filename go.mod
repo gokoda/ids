@@ -1,3 +1,3 @@
-module gokoda.dev/ids
+module github.com/gokoda/ids
 
 go 1.26.5

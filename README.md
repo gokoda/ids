@@ -2,10 +2,10 @@
 
 **Gokoda** = **Go** + **okada**, the motorbike taxi that gets you anywhere in Salone (Sierra Leone): quick, light, and through any traffic.
 
-`gokoda.dev/ids` makes sortable, URL-safe IDs with a type prefix, such as `emp_01JF8Z3K6V0M2T7QW9XB4N5C8D`. No dependencies.
+`github.com/gokoda/ids` makes sortable, URL-safe IDs with a type prefix, such as `emp_01JF8Z3K6V0M2T7QW9XB4N5C8D`. No dependencies.
 
 ```sh
-go get gokoda.dev/ids
+go get github.com/gokoda/ids
 ```
 
 ## Quick start

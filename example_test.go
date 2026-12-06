@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"gokoda.dev/ids"
+	"github.com/gokoda/ids"
 )
 
 func ExampleNew() {
