@@ -12,6 +12,7 @@ go get gokoda.dev/ids
 
 ```go
 id := ids.New("emp")                       // "emp_01JF8Z3K6V0M2T7QW9XB4N5C8D"
+alt := ids.New("emp", ids.Hyphen)          // "emp-01JF8Z3K6V0M2T7QW9XB4N5C8D"
 
 if err := ids.Check(req.ID, "emp"); err != nil {
 	return err                                // wrong prefix or not an ID; wraps ids.ErrInvalid
@@ -24,8 +25,9 @@ created, _ := ids.Time(id)                 // when the ID was made
 
 ```
 emp _ 01JF8Z3K6V 0M2T7QW9XB4N5C8D
-│       │          └─ 80 random bits (crypto/rand)
-│       └─ 48-bit Unix time in milliseconds
+│   │   │          └─ 80 random bits (crypto/rand)
+│   │   └─ 48-bit Unix time in milliseconds
+│   └─ separator: "_" (default) or "-"
 └─ optional prefix: 1–16 lowercase letters and digits, starting with a letter
 ```
 
@@ -33,8 +35,10 @@ The 128 bits are written as 26 [Crockford base32](https://www.crockford.com/base
 
 - **Sortable.** Fixed width and an ASCII-ordered alphabet, so sorting the strings sorts by creation time.
   IDs from one process are strictly increasing, even within one millisecond or if the clock steps back.
-- **URL-safe and readable.** No `+`, `/`, `=` or `-`. Double-click selects the whole ID. Parsing ignores case
-  and reads `I`/`L` as `1` and `O` as `0`.
+- **URL-safe and readable.** No `+`, `/` or `=`. With the default `_`, double-click selects the whole ID.
+  Parsing ignores case and reads `I`/`L` as `1` and `O` as `0`.
+- **Either separator parses.** `Parse` and `Check` accept `_` and `-`, and `String` keeps the one the ID was
+  made with. Pick one per prefix: `-` sorts before `_`, so mixing them breaks time order.
 - **Unique without coordination.** 80 random bits per millisecond per process.
 
 ## Using `ids.ID` as a field

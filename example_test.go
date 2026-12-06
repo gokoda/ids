@@ -15,6 +15,13 @@ func ExampleNew() {
 	// Output: true 30
 }
 
+func ExampleNew_hyphen() {
+	id := ids.New("emp", ids.Hyphen)
+
+	fmt.Println(strings.HasPrefix(id, "emp-"), len(id))
+	// Output: true 30
+}
+
 func ExampleCheck() {
 	// Validate an ID that came from a request before using it.
 	err := ids.Check("run_01JF8Z3K6V0M2T7QW9XB4N5C8D", "emp")
