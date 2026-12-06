@@ -198,3 +198,27 @@ func BenchmarkParse(b *testing.B) {
 		Parse(s)
 	}
 }
+
+func TestGeneratorWithClockAndEntropy(t *testing.T) {
+	at := time.Date(2026, 12, 6, 12, 0, 0, 0, time.UTC)
+	entropy := bytes.NewReader(bytes.Repeat([]byte{0xAB}, 20))
+	g := NewGenerator(WithClock(func() time.Time { return at }), WithEntropy(entropy))
+	a, b := g.New("emp"), g.New("emp", Hyphen)
+	if tm, _ := Time(a); !tm.Equal(at) {
+		t.Errorf("Time = %v", tm)
+	}
+	if a[len(a)-16:] == b[len(b)-16:] || !strings.HasPrefix(b, "emp-") {
+		t.Errorf("a = %s, b = %s", a, b)
+	}
+	g2 := NewGenerator(WithClock(func() time.Time { return at }), WithEntropy(bytes.NewReader(bytes.Repeat([]byte{0xAB}, 10))))
+	if c := g2.New("emp"); c != a {
+		t.Errorf("same clock and entropy should give the same first ID: %s vs %s", c, a)
+	}
+	defer func() {
+		if recover() == nil {
+			t.Error("an exhausted entropy source should panic")
+		}
+	}()
+	g3 := NewGenerator(WithEntropy(bytes.NewReader(nil)))
+	g3.New("emp")
+}
